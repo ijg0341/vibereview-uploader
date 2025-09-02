@@ -111,12 +111,23 @@ export class UploadCommand {
       // Show detailed results
       const successful = results.filter(r => r.success);
       const failed = results.filter(r => !r.success);
+      const skipped = failed.filter(r => r.message.includes('타임아웃') || r.message.includes('timeout'));
+      const reallyFailed = failed.filter(r => !r.message.includes('타임아웃') && !r.message.includes('timeout'));
 
       console.log(chalk.green(`\n✅ 완료: ${successful.length}/${sessionFiles.length} 파일 업로드 성공`));
 
-      if (failed.length > 0) {
-        console.log(chalk.red(`\n❌ 실패한 파일들 (${failed.length}개):`));
-        failed.forEach((result, index) => {
+      if (skipped.length > 0) {
+        console.log(chalk.yellow(`\n⏭️  스킵된 파일들 (${skipped.length}개):`));
+        skipped.forEach((result) => {
+          const fileName = path.basename(sessionFiles[results.indexOf(result)]);
+          console.log(chalk.gray(`  • ${fileName}: 10초 이상 소요되어 스킵함`));
+        });
+        console.log(chalk.blue(`💡 스킵된 파일들은 개별적으로 업로드하거나 --force 옵션으로 재시도하세요`));
+      }
+
+      if (reallyFailed.length > 0) {
+        console.log(chalk.red(`\n❌ 실패한 파일들 (${reallyFailed.length}개):`));
+        reallyFailed.forEach((result) => {
           const fileName = path.basename(sessionFiles[results.indexOf(result)]);
           console.log(chalk.gray(`  • ${fileName}: ${result.message}`));
         });
@@ -125,7 +136,12 @@ export class UploadCommand {
       // Show simple upload statistics
       console.log(chalk.blue('\n📊 업로드 완료:'));
       console.log(chalk.gray(`  • 성공: ${successful.length}개`));
-      console.log(chalk.gray(`  • 실패: ${failed.length}개`));
+      if (skipped.length > 0) {
+        console.log(chalk.gray(`  • 스킵: ${skipped.length}개`));
+      }
+      if (reallyFailed.length > 0) {
+        console.log(chalk.gray(`  • 실패: ${reallyFailed.length}개`));
+      }
       console.log(chalk.gray(`  • 전체: ${sessionFiles.length}개`));
 
       console.log(chalk.blue('\n🎯 VibeReview 대시보드에서 결과를 확인하세요!'));
@@ -243,20 +259,34 @@ export class UploadCommand {
     // Summary
     const successful = results.filter(r => r.success);
     const failed = results.filter(r => !r.success);
+    const skipped = failed.filter(r => r.message.includes('타임아웃') || r.message.includes('timeout'));
+    const reallyFailed = failed.filter(r => !r.message.includes('타임아웃') && !r.message.includes('timeout'));
 
     console.log();
     console.log(chalk.blue('📊 Upload Summary:'));
     console.log(chalk.green(`  ✅ Successful: ${successful.length}`));
     
-    if (failed.length > 0) {
-      console.log(chalk.red(`  ❌ Failed: ${failed.length}`));
+    if (skipped.length > 0) {
+      console.log(chalk.yellow(`  ⏭️  Skipped (slow): ${skipped.length}`));
+    }
+    
+    if (reallyFailed.length > 0) {
+      console.log(chalk.red(`  ❌ Failed: ${reallyFailed.length}`));
       console.log();
       console.log(chalk.red('Failed uploads:'));
       
-      failed.forEach((result, index) => {
+      reallyFailed.forEach((result) => {
         const fileName = path.basename(filePaths[results.indexOf(result)]);
         console.log(chalk.gray(`  • ${fileName}: ${result.message}`));
       });
+    }
+
+    if (skipped.length > 0) {
+      console.log();
+      console.log(chalk.blue('📝 스킵된 파일 안내:'));
+      console.log(chalk.gray(`  • ${skipped.length}개 파일이 10초 이상 소요되어 스킵되었습니다`));
+      console.log(chalk.gray(`  • 이 파일들은 개별적으로 업로드하거나 나중에 재시도하세요:`));
+      console.log(chalk.gray(`    vibe-uploader upload 파일명.jsonl --force`));
     }
 
     // Total statistics

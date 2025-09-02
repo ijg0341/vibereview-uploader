@@ -13,11 +13,14 @@ VibeReview Uploader는 Claude Code 세션 파일을 VibeReview API 서버에 자
 
 ### 1단계: 설치
 ```bash
-# NPM으로 전역 설치
+# ✅ NPM에서 전역 설치 (배포 완료!)
 npm install -g vibereview-uploader
 
+# 설치 확인
+vibe-uploader --version
+
 # 또는 개발 환경에서 빌드
-git clone [repository-url]
+git clone https://github.com/SecondTeam/vibereview-uploader.git
 cd vibereview-uploader
 npm install
 npm run build
@@ -268,11 +271,28 @@ npm run package   # 독립 실행 파일 생성
 
 ## 📞 지원 및 피드백
 
-- 버그 리포트: GitHub Issues
-- 기능 요청: GitHub Discussions
-- VibeReview 플랫폼: https://vibereview.com
-- Claude Code 문서: https://docs.anthropic.com/claude-code
+- **NPM 패키지**: https://www.npmjs.com/package/vibereview-uploader
+- **GitHub 저장소**: https://github.com/SecondTeam/vibereview-uploader
+- **버그 리포트**: [GitHub Issues](https://github.com/SecondTeam/vibereview-uploader/issues)
+- **기능 요청**: [GitHub Discussions](https://github.com/SecondTeam/vibereview-uploader/discussions)
+- **Claude Code 문서**: https://docs.anthropic.com/claude-code
+
+## 🎉 NPM 배포 완료!
+
+**vibereview-uploader** v1.0.0이 npm에 성공적으로 배포되었습니다!
+
+### 🚀 간편한 설치
+```bash
+npm install -g vibereview-uploader
+vibe-uploader --help
+```
+
+### 📊 패키지 정보
+- **패키지명**: vibereview-uploader
+- **버전**: 1.0.0
+- **크기**: 55.5 kB
+- **제작**: SecondTeam
 
 ---
 
-*이 가이드는 VibeReview Uploader v1.0.0을 기준으로 작성되었습니다.*
+*이 가이드는 VibeReview Uploader v1.0.0 (NPM 배포 버전)을 기준으로 작성되었습니다.*

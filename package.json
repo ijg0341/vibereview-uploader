@@ -1,5 +1,5 @@
 {
-  "name": "@secondteam/vibereview-uploader",
+  "name": "vibereview-uploader",
   "version": "1.0.0",
   "description": "Claude Code session uploader for VibeReview",
   "main": "dist/index.js",

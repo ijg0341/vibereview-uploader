@@ -6,8 +6,14 @@ Claude Code session uploader for VibeReview platform - Automatically monitor and
 
 ### Installation
 
+✅ **Now available on npm:**
+
 ```bash
+# Install globally from npm
 npm install -g vibereview-uploader
+
+# Verify installation
+vibe-uploader --version
 ```
 
 ### Initial Setup
@@ -17,7 +23,7 @@ npm install -g vibereview-uploader
    vibe-uploader init
    ```
 
-2. **로그인** (OAuth 또는 API Key):
+2. **로그인** (API Key):
    ```bash
    vibe-uploader login
    ```
@@ -53,7 +59,7 @@ vibe-uploader config --reset
 ### 인증
 
 ```bash
-# 로그인 (OAuth 또는 API Key 선택)
+# 로그인 (API Key)
 vibe-uploader login
 
 # 인증 상태 확인  
@@ -164,8 +170,8 @@ For each session file, the following metadata is extracted and uploaded:
 
 ## 🔒 Security & Privacy
 
-- **Secure Authentication**: OAuth-based login, no password storage
-- **Token Management**: JWT tokens stored securely in system keychain
+- **Secure Authentication**: API Key-based authentication, no password storage
+- **Token Management**: Credentials stored securely in system config
 - **File Validation**: Automatic scanning for sensitive information patterns
 - **Team Isolation**: Row-level security ensures team data separation
 
@@ -181,15 +187,11 @@ For each session file, the following metadata is extracted and uploaded:
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/vibereview-uploader.git
+git clone https://github.com/SecondTeam/vibereview-uploader.git
 cd vibereview-uploader
 
 # Install dependencies
 npm install
-
-# Set up environment variables
-export SUPABASE_URL="your-supabase-url"
-export SUPABASE_ANON_KEY="your-supabase-anon-key"
 
 # Build TypeScript
 npm run build
@@ -243,22 +245,12 @@ vibe-uploader logs --tail 20
 vibe-uploader upload session.jsonl --force
 ```
 
-**Daemon Issues**
-```bash
-# Check daemon status
-vibe-uploader status
-
-# Stop and restart daemon
-vibe-uploader stop
-vibe-uploader watch --daemon
-```
-
 ### Debug Mode
 
 Set `NODE_ENV=development` for verbose logging:
 
 ```bash
-NODE_ENV=development vibe-uploader watch
+NODE_ENV=development vibe-uploader upload-all
 ```
 
 ## 🤝 Contributing
@@ -276,6 +268,7 @@ MIT License - see LICENSE file for details.
 
 ## 🔗 Links
 
-- [VibeReview Platform](https://vibereview.com)
-- [Claude Code Documentation](https://docs.anthropic.com/claude-code)
-- [Issues & Bug Reports](https://github.com/your-org/vibereview-uploader/issues)
+- **NPM Package**: [vibereview-uploader](https://www.npmjs.com/package/vibereview-uploader)
+- **GitHub Repository**: [SecondTeam/vibereview-uploader](https://github.com/SecondTeam/vibereview-uploader)
+- **Issues & Bug Reports**: [GitHub Issues](https://github.com/SecondTeam/vibereview-uploader/issues)
+- **Claude Code Documentation**: [Official Docs](https://docs.anthropic.com/claude-code)

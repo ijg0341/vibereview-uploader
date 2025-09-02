@@ -67,12 +67,14 @@ export class Uploader {
 
       // Prepare form data (minimal - just file)
       const formData = new FormData();
+      // Set max listeners to avoid memory leak warning
+      formData.setMaxListeners(15);
       formData.append('file', fs.createReadStream(filePath));
       formData.append('tool_name', 'claude-code');
 
       // Make upload request
       const serverUrl = this.config.getServerUrl();
-      console.log(chalk.gray(`🔗 Uploading to: ${serverUrl}/api/upload/file`));
+      // console.log(chalk.gray(`🔗 Uploading to: ${serverUrl}/api/upload/file`));
       
       const response = await this.makeUploadRequest(serverUrl, formData);
 
@@ -196,14 +198,14 @@ export class Uploader {
   /**
    * Make HTTP upload request with retry logic
    */
-  private async makeUploadRequest(serverUrl: string, formData: FormData, retries = 3): Promise<AxiosResponse> {
+  private async makeUploadRequest(serverUrl: string, formData: FormData, retries = 1): Promise<AxiosResponse> {
     const headers = this.auth.getAuthHeaders();
     delete headers['Content-Type']; // Let axios set it for multipart
 
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
-        console.log(chalk.gray(`📤 시도 ${attempt}/${retries}: POST ${serverUrl}/api/upload/file`));
-        console.log(chalk.gray(`📡 헤더:`, JSON.stringify(headers, null, 2)));
+        // console.log(chalk.gray(`📤 시도 ${attempt}/${retries}: POST ${serverUrl}/api/upload/file`));
+        // console.log(chalk.gray(`📡 헤더:`, JSON.stringify(headers, null, 2)));
         
         const response = await axios.post(
           `${serverUrl}/api/upload/file`,
@@ -213,20 +215,20 @@ export class Uploader {
               ...headers,
               ...formData.getHeaders()
             },
-            timeout: 30000, // 30 seconds for debugging
+            timeout: 10000, // 10 seconds - skip slow files
             maxBodyLength: Infinity,
             maxContentLength: Infinity,
-            onUploadProgress: (progressEvent) => {
-              if (progressEvent.total) {
-                const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-                console.log(chalk.gray(`📈 진행률: ${percent}%`));
-              }
-            }
+            // onUploadProgress: (progressEvent) => {
+            //   if (progressEvent.total) {
+            //     const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+            //     console.log(chalk.gray(`📈 진행률: ${percent}%`));
+            //   }
+            // }
           }
         );
 
-        console.log(chalk.gray(`📨 응답 상태: ${response.status}`));
-        console.log(chalk.gray(`📨 응답:`, JSON.stringify(response.data, null, 2)));
+        // console.log(chalk.gray(`📨 응답 상태: ${response.status}`));
+        // console.log(chalk.gray(`📨 응답:`, JSON.stringify(response.data, null, 2)));
 
         if (response.status === 200 || response.status === 201) {
           return response;
@@ -241,7 +243,7 @@ export class Uploader {
           if (error.code === 'ECONNREFUSED') {
             console.log(chalk.red(`  • 연결 거부됨 - 서버가 ${serverUrl}에서 실행 중인지 확인하세요`));
           } else if (error.code === 'ECONNABORTED') {
-            console.log(chalk.red(`  • 타임아웃 (30초) - 파일이 크거나 서버가 느립니다`));
+            console.log(chalk.yellow(`  • 타임아웃 (10초) - 파일이 크거나 네트워크가 느려서 스킵합니다`));
           } else if (error.response) {
             console.log(chalk.red(`  • HTTP ${error.response.status}: ${error.response.statusText}`));
             if (error.response.data) {
@@ -267,9 +269,18 @@ export class Uploader {
           throw error;
         }
 
-        // Wait before retry
-        console.log(chalk.yellow(`⏳ 2초 후 재시도...`));
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        // Clean up FormData to prevent memory leaks
+        try {
+          formData.destroy();
+        } catch (e) {
+          // Ignore cleanup errors
+        }
+        
+        // Wait before retry (only if retries > 1)
+        if (attempt < retries) {
+          console.log(chalk.yellow(`⏳ 2초 후 재시도...`));
+          await new Promise(resolve => setTimeout(resolve, 2000));
+        }
       }
     }
 
