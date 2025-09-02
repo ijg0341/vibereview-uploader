@@ -21,9 +21,9 @@ export class Uploader {
     config?: ConfigManager,
     logger?: Logger
   ) {
-    this.auth = auth || new AuthManager();
     this.config = config || new ConfigManager();
     this.logger = logger || new Logger();
+    this.auth = auth || new AuthManager(this.config, this.logger);
     this.claudeDetector = new ClaudeDetector();
   }
 

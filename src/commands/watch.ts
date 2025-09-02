@@ -20,18 +20,7 @@ export class WatchCommand {
     this.config = new ConfigManager();
     this.logger = new Logger();
     
-    try {
-      this.auth = new AuthManager(
-        process.env.SUPABASE_URL,
-        process.env.SUPABASE_ANON_KEY,
-        this.config,
-        this.logger
-      );
-    } catch (error) {
-      console.error(chalk.red('❌ Configuration Error'));
-      console.error(chalk.yellow('Please set SUPABASE_URL and SUPABASE_ANON_KEY environment variables'));
-      process.exit(1);
-    }
+    this.auth = new AuthManager(this.config, this.logger);
     
     this.fileWatcher = new FileWatcher(this.auth, this.config, this.logger);
     this.pidFile = path.join(os.homedir(), '.vibereview-uploader', 'watcher.pid');

@@ -23,17 +23,7 @@ export class ConfigCommand {
     this.config = new ConfigManager();
     this.logger = new Logger();
     
-    try {
-      this.auth = new AuthManager(
-        process.env.SUPABASE_URL,
-        process.env.SUPABASE_ANON_KEY,
-        this.config,
-        this.logger
-      );
-    } catch (error) {
-      // Auth manager not available - continue without it
-      this.logger.warn('Auth manager not available (missing Supabase config)');
-    }
+    this.auth = new AuthManager(this.config, this.logger);
   }
 
   /**

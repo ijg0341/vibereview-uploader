@@ -1,6 +1,8 @@
 export interface Config {
   auth: {
+    method?: 'oauth' | 'apikey';
     token?: string;
+    apiKey?: string;
     user?: {
       id: string;
       email: string;
@@ -26,7 +28,12 @@ export interface AuthUser {
 
 export interface AuthSession {
   access_token: string;
-  refresh_token: string;
-  expires_in: number;
+  refresh_token?: string;
+  expires_in?: number;
   user: AuthUser;
+}
+
+export interface ApiKeyAuth {
+  apiKey: string;
+  user?: AuthUser;
 }

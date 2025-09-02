@@ -24,18 +24,7 @@ export class UploadCommand {
     this.config = new ConfigManager();
     this.logger = new Logger();
     
-    try {
-      this.auth = new AuthManager(
-        process.env.SUPABASE_URL,
-        process.env.SUPABASE_ANON_KEY,
-        this.config,
-        this.logger
-      );
-    } catch (error) {
-      console.error(chalk.red('❌ Configuration Error'));
-      console.error(chalk.yellow('Please set SUPABASE_URL and SUPABASE_ANON_KEY environment variables'));
-      process.exit(1);
-    }
+    this.auth = new AuthManager(this.config, this.logger);
     
     this.uploader = new Uploader(this.auth, this.config, this.logger);
     this.claudeDetector = new ClaudeDetector();

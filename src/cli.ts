@@ -7,6 +7,7 @@ import { WatchCommand } from './commands/watch.js';
 import { UploadCommand } from './commands/upload.js';
 import { ConfigCommand } from './commands/config.js';
 import { StatusCommand } from './commands/status.js';
+import { InitCommand } from './commands/init.js';
 
 const program = new Command();
 
@@ -23,14 +24,22 @@ program
 
 // Command handlers will be initialized when needed
 
+// Init command (first time setup)
+program
+  .command('init')
+  .description('Initial setup - configure server URL and settings')
+  .action(async () => {
+    const initCommand = new InitCommand();
+    await initCommand.init();
+  });
+
 // Login command
 program
   .command('login')
-  .description('Login with Supabase Auth')
-  .option('-p, --provider <provider>', 'Auth provider (google, github)', 'google')
-  .action(async (options) => {
+  .description('Login with OAuth or API key')
+  .action(async () => {
     const authCommand = new AuthCommand();
-    await authCommand.login(options.provider);
+    await authCommand.login();
   });
 
 // Logout command

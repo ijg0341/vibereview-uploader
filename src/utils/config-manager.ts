@@ -15,7 +15,7 @@ export class ConfigManager {
     this.defaultConfig = {
       auth: {},
       server: {
-        url: 'https://api.vibereview.com'
+        url: '' // Will be set during init
       },
       claude: {
         path: path.join(os.homedir(), '.claude', 'projects')
@@ -100,9 +100,13 @@ export class ConfigManager {
   setAuthSession(session: AuthSession): void {
     this.setAuthToken(session.access_token);
     this.setUser(session.user);
-    this.set('auth.refresh_token', session.refresh_token);
-    this.set('auth.expires_in', session.expires_in);
-    this.set('auth.authenticated_at', Date.now());
+    if (session.refresh_token) {
+      this.set('auth.refresh_token', session.refresh_token);
+    }
+    if (session.expires_in) {
+      this.set('auth.expires_in', session.expires_in);
+      this.set('auth.authenticated_at', Date.now());
+    }
   }
 
   /**
@@ -148,7 +152,11 @@ export class ConfigManager {
    * Get server URL
    */
   getServerUrl(): string {
-    return this.get<string>('server.url') || this.defaultConfig.server.url;
+    const url = this.get<string>('server.url');
+    if (!url || url === '') {
+      return '';
+    }
+    return url;
   }
 
   // Claude configuration
@@ -185,16 +193,40 @@ export class ConfigManager {
   }
 
   /**
+   * Set API key
+   */
+  setApiKey(apiKey: string): void {
+    this.set('auth.apiKey', apiKey);
+  }
+
+  /**
+   * Get API key
+   */
+  getApiKey(): string | undefined {
+    return this.get<string>('auth.apiKey');
+  }
+
+  /**
+   * Check if server is configured
+   */
+  isServerConfigured(): boolean {
+    const url = this.getServerUrl();
+    return url !== '' && url.startsWith('http');
+  }
+
+  /**
    * Get configuration display for CLI
    */
   getDisplayConfig(): Record<string, any> {
     const config = this.getConfig();
     const user = this.getUser();
+    const authMethod = this.get<string>('auth.method');
     
     return {
-      'Server URL': config.server.url,
+      'Server URL': config.server.url || 'Not configured',
       'Claude Path': config.claude.path,
       'Auto Upload': config.upload.autoUpload ? 'enabled' : 'disabled',
+      'Auth Method': authMethod || 'None',
       'User': user?.email || 'not logged in',
       'Authenticated': this.isAuthenticated() ? 'yes' : 'no'
     };

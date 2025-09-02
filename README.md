@@ -12,46 +12,55 @@ npm install -g vibereview-uploader
 
 ### Initial Setup
 
-1. **Configure Supabase credentials** (required for authentication):
+1. **초기 설정** (vibereview-api 서버 연결):
    ```bash
-   export SUPABASE_URL="your-supabase-project-url"
-   export SUPABASE_ANON_KEY="your-supabase-anon-key"
+   vibe-uploader init
    ```
 
-2. **Login to VibeReview**:
+2. **로그인** (OAuth 또는 API Key):
    ```bash
    vibe-uploader login
    ```
 
-3. **Start monitoring Claude Code sessions**:
+3. **Claude Code 세션 감시 시작**:
    ```bash
    vibe-uploader watch
    ```
 
-That's it! Your Claude Code sessions will be automatically uploaded to VibeReview.
+끝! Claude Code 세션이 자동으로 VibeReview에 업로드됩니다.
 
 ## 📋 Features
 
-- **🔐 Secure Authentication**: Supabase Auth integration with OAuth providers
-- **👁️ Automatic Monitoring**: Watch Claude Code projects folder for new sessions  
-- **📤 Smart Upload**: Automatic file validation and metadata extraction
-- **🚀 Daemon Mode**: Background monitoring with daemon process
-- **⚙️ Configuration Management**: Easy setup and customization
-- **📊 Upload Statistics**: Track your upload history and statistics
-- **🛠️ Manual Upload**: Upload individual files or batch upload
+- **🔐 유연한 인증**: OAuth (Google/GitHub) 또는 API Key 인증 지원
+- **👁️ 자동 감시**: Claude Code 프로젝트 폴더의 새 세션 자동 감지
+- **📤 스마트 업로드**: 자동 파일 검증 및 메타데이터 추출
+- **🚀 데몬 모드**: 백그라운드 감시 프로세스
+- **⚙️ 설정 관리**: 쉬운 초기 설정 및 커스터마이징
+- **📊 업로드 통계**: 업로드 히스토리 및 통계 추적
+- **🛠️ 수동 업로드**: 개별 파일 또는 배치 업로드
 
 ## 🎯 Commands
 
-### Authentication
+### 초기 설정
 
 ```bash
-# Login with Google (default) or GitHub
-vibe-uploader login [--provider google|github]
+# 처음 설치 후 필수 실행 (서버 URL 설정)
+vibe-uploader init
 
-# Check authentication status  
+# 설정 초기화 (문제 해결용)
+vibe-uploader config --reset
+```
+
+### 인증
+
+```bash
+# 로그인 (OAuth 또는 API Key 선택)
+vibe-uploader login
+
+# 인증 상태 확인  
 vibe-uploader auth
 
-# Logout
+# 로그아웃
 vibe-uploader logout
 ```
 
