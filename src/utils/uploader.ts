@@ -4,6 +4,7 @@ import FormData from 'form-data';
 import axios, { AxiosResponse } from 'axios';
 import mime from 'mime-types';
 import ora from 'ora';
+import chalk from 'chalk';
 import { AuthManager } from './auth-manager.js';
 import { ConfigManager } from './config-manager.js';
 import { Logger } from './logger.js';
@@ -47,57 +48,45 @@ export class Uploader {
         throw new Error(`File not found: ${filePath}`);
       }
 
-      const stats = fs.statSync(filePath);
-      if (!stats.isFile()) {
+      const fileStats = fs.statSync(filePath);
+      if (!fileStats.isFile()) {
         throw new Error(`Path is not a file: ${filePath}`);
       }
 
-      // Validate file type and content
-      const validation = await this.validateFile(filePath, options.force);
+      // Simple validation
+      const validation = this.validateFileSimple(filePath, options.force);
       if (!validation.isValid) {
-        throw new Error(validation.error || 'File validation failed');
+        throw new Error(validation.error || '파일 검증 실패');
+      }
+      const maxSize = 100 * 1024 * 1024; // 100MB
+      if (fileStats.size > maxSize && !options.force) {
+        throw new Error(`파일이 너무 큽니다: ${(fileStats.size / 1024 / 1024).toFixed(1)}MB (최대 100MB). --force로 강제 업로드 가능`);
       }
 
-      spinner?.start('Uploading file...');
+      spinner?.start('파일 업로드 중...');
 
-      // Prepare form data
+      // Prepare form data (minimal - just file)
       const formData = new FormData();
       formData.append('file', fs.createReadStream(filePath));
       formData.append('tool_name', 'claude-code');
-      formData.append('session_date', this.extractDateFromPath(filePath));
-      
-      // Add metadata if available
-      const metadata = validation.metadata;
-      if (metadata) {
-        formData.append('working_directory', metadata.workingDirectory);
-        formData.append('interaction_count', metadata.interactionCount.toString());
-        formData.append('estimated_tokens', metadata.estimatedTokens.toString());
-        
-        if (metadata.toolsUsed.length > 0) {
-          formData.append('tools_used', JSON.stringify(metadata.toolsUsed));
-        }
-      }
 
       // Make upload request
       const serverUrl = this.config.getServerUrl();
+      console.log(chalk.gray(`🔗 Uploading to: ${serverUrl}/api/upload/file`));
+      
       const response = await this.makeUploadRequest(serverUrl, formData);
 
-      spinner?.succeed(`Upload successful: ${path.basename(filePath)}`);
+      spinner?.succeed(`업로드 완료: ${path.basename(filePath)}`);
 
       const result: UploadResponse = {
         success: true,
-        fileId: response.data.fileId,
-        message: 'File uploaded successfully',
-        sessionStats: {
-          promptCount: metadata?.interactionCount || 0,
-          totalTokens: metadata?.estimatedTokens || 0,
-          duration: this.calculateDuration(metadata)
-        }
+        fileId: response.data.fileId || response.data.id,
+        message: '파일 업로드 성공'
       };
 
       this.logger.success(`File uploaded: ${filePath}`, {
         fileId: result.fileId,
-        stats: result.sessionStats
+        size: this.formatFileSize(fileStats.size)
       });
 
       return result;
@@ -125,47 +114,64 @@ export class Uploader {
     force?: boolean;
     concurrent?: number;
   } = {}): Promise<UploadResponse[]> {
-    const maxConcurrent = options.concurrent || 3;
+    const maxConcurrent = options.concurrent || 1; // Reduce to 1 for better debugging
     const results: UploadResponse[] = [];
     
     this.logger.info(`Starting batch upload of ${filePaths.length} files`);
+    console.log(chalk.blue(`📦 배치 업로드 시작: ${filePaths.length}개 파일`));
 
-    // Process files in batches
-    for (let i = 0; i < filePaths.length; i += maxConcurrent) {
-      const batch = filePaths.slice(i, i + maxConcurrent);
+    // Process files one by one for better error tracking
+    for (let i = 0; i < filePaths.length; i++) {
+      const filePath = filePaths[i];
+      const fileName = path.basename(filePath);
       
-      const batchPromises = batch.map(filePath => 
-        this.uploadFile(filePath, { 
+      console.log(chalk.gray(`\n[${i + 1}/${filePaths.length}] 📄 ${fileName} 업로드 중...`));
+      
+      try {
+        const result = await this.uploadFile(filePath, { 
           force: options.force,
           silent: true 
-        })
-      );
+        });
+        
+        results.push(result);
+        
+        if (result.success) {
+          console.log(chalk.green(`  ✅ 성공`));
+        } else {
+          console.log(chalk.red(`  ❌ 실패: ${result.message}`));
+        }
+        
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        console.log(chalk.red(`  ❌ 에러: ${errorMessage}`));
+        
+        results.push({
+          success: false,
+          message: errorMessage
+        });
+      }
 
-      const batchResults = await Promise.all(batchPromises);
-      results.push(...batchResults);
-
-      // Brief pause between batches to avoid overwhelming the server
-      if (i + maxConcurrent < filePaths.length) {
-        await new Promise(resolve => setTimeout(resolve, 1000));
+      // Brief pause between uploads
+      if (i < filePaths.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, 500));
       }
     }
 
     const successful = results.filter(r => r.success).length;
     const failed = results.length - successful;
     
-    console.log(`\n📊 Batch upload completed: ${successful} successful, ${failed} failed`);
+    console.log(chalk.blue(`\n📊 배치 업로드 완료: ${successful}개 성공, ${failed}개 실패`));
     
     return results;
   }
 
   /**
-   * Validate file before upload
+   * Simple file validation (no parsing)
    */
-  private async validateFile(filePath: string, force = false): Promise<{
+  private validateFileSimple(filePath: string, force = false): {
     isValid: boolean;
     error?: string;
-    metadata?: any;
-  }> {
+  } {
     try {
       const filename = path.basename(filePath);
 
@@ -173,57 +179,16 @@ export class Uploader {
       if (!this.claudeDetector.isClaudeSessionFile(filename) && !force) {
         return {
           isValid: false,
-          error: 'File does not appear to be a Claude Code session file. Use --force to override.'
+          error: 'Claude Code 세션 파일이 아닌 것 같습니다. --force로 강제 업로드 가능'
         };
       }
 
-      // Check file size (max 100MB)
-      const stats = fs.statSync(filePath);
-      const maxSize = 100 * 1024 * 1024; // 100MB
-      if (stats.size > maxSize) {
-        return {
-          isValid: false,
-          error: `File too large: ${(stats.size / 1024 / 1024).toFixed(1)}MB (max 100MB)`
-        };
-      }
-
-      // Check file type
-      const mimeType = mime.lookup(filePath);
-      const allowedTypes = [
-        'application/json',
-        'text/plain',
-        'application/x-ndjson'
-      ];
-      
-      if (mimeType && !allowedTypes.includes(mimeType) && !force) {
-        return {
-          isValid: false,
-          error: `Unsupported file type: ${mimeType}. Use --force to override.`
-        };
-      }
-
-      // Try to parse and extract metadata
-      let metadata;
-      try {
-        metadata = await this.claudeDetector.extractMetadata(filePath);
-      } catch (error) {
-        if (!force) {
-          return {
-            isValid: false,
-            error: `Failed to parse file content: ${error instanceof Error ? error.message : error}. Use --force to override.`
-          };
-        }
-      }
-
-      return {
-        isValid: true,
-        metadata
-      };
+      return { isValid: true };
 
     } catch (error) {
       return {
         isValid: false,
-        error: `Validation error: ${error instanceof Error ? error.message : error}`
+        error: `파일 검증 오류: ${error instanceof Error ? error.message : error}`
       };
     }
   }
@@ -237,6 +202,9 @@ export class Uploader {
 
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
+        console.log(chalk.gray(`📤 시도 ${attempt}/${retries}: POST ${serverUrl}/api/upload/file`));
+        console.log(chalk.gray(`📡 헤더:`, JSON.stringify(headers, null, 2)));
+        
         const response = await axios.post(
           `${serverUrl}/api/upload/file`,
           formData,
@@ -245,38 +213,63 @@ export class Uploader {
               ...headers,
               ...formData.getHeaders()
             },
-            timeout: 60000, // 60 seconds
+            timeout: 30000, // 30 seconds for debugging
             maxBodyLength: Infinity,
-            maxContentLength: Infinity
+            maxContentLength: Infinity,
+            onUploadProgress: (progressEvent) => {
+              if (progressEvent.total) {
+                const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+                console.log(chalk.gray(`📈 진행률: ${percent}%`));
+              }
+            }
           }
         );
+
+        console.log(chalk.gray(`📨 응답 상태: ${response.status}`));
+        console.log(chalk.gray(`📨 응답:`, JSON.stringify(response.data, null, 2)));
 
         if (response.status === 200 || response.status === 201) {
           return response;
         }
 
-        throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+        throw new Error(`서버 응답 오류 ${response.status}: ${response.statusText}`);
 
       } catch (error) {
+        console.log(chalk.red(`❌ 업로드 시도 ${attempt} 실패`));
+        
+        if (axios.isAxiosError(error)) {
+          if (error.code === 'ECONNREFUSED') {
+            console.log(chalk.red(`  • 연결 거부됨 - 서버가 ${serverUrl}에서 실행 중인지 확인하세요`));
+          } else if (error.code === 'ECONNABORTED') {
+            console.log(chalk.red(`  • 타임아웃 (30초) - 파일이 크거나 서버가 느립니다`));
+          } else if (error.response) {
+            console.log(chalk.red(`  • HTTP ${error.response.status}: ${error.response.statusText}`));
+            if (error.response.data) {
+              console.log(chalk.gray(`  • 서버 응답:`, JSON.stringify(error.response.data, null, 2)));
+            }
+          } else {
+            console.log(chalk.red(`  • 네트워크 오류: ${error.message}`));
+          }
+        } else {
+          console.log(chalk.red(`  • 알 수 없는 오류: ${error}`));
+        }
+
         this.logger.warn(`Upload attempt ${attempt} failed`, { 
           error: error instanceof Error ? error.message : error 
         });
 
         if (attempt === retries) {
-          // Try to refresh token on auth errors
+          // Handle auth errors  
           if (axios.isAxiosError(error) && error.response?.status === 401) {
-            const refreshed = await this.auth.refreshToken();
-            if (refreshed) {
-              return this.makeUploadRequest(serverUrl, formData, 1);
-            }
-            throw new Error('Authentication expired. Please run: vibe-uploader login');
+            throw new Error('인증이 만료되었거나 잘못되었습니다. vibe-uploader login을 다시 실행하세요');
           }
 
           throw error;
         }
 
-        // Exponential backoff
-        await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 1000));
+        // Wait before retry
+        console.log(chalk.yellow(`⏳ 2초 후 재시도...`));
+        await new Promise(resolve => setTimeout(resolve, 2000));
       }
     }
 
@@ -363,5 +356,18 @@ export class Uploader {
       });
       return null;
     }
+  }
+
+  /**
+   * Format file size in human readable format
+   */
+  private formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 B';
+    
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
   }
 }

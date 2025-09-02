@@ -4,25 +4,17 @@ import axios from 'axios';
 import { AuthManager } from '../utils/auth-manager.js';
 import { ConfigManager } from '../utils/config-manager.js';
 import { Logger } from '../utils/logger.js';
-import { FileWatcher } from '../utils/file-watcher.js';
-import { WatchCommand } from './watch.js';
 import { UploadHistoryItem } from '../types/upload.js';
 
 export class StatusCommand {
   private auth?: AuthManager;
   private config: ConfigManager;
   private logger: Logger;
-  private fileWatcher: FileWatcher;
-  private watchCommand: WatchCommand;
 
   constructor() {
     this.config = new ConfigManager();
     this.logger = new Logger();
-    
     this.auth = new AuthManager(this.config, this.logger);
-    
-    this.fileWatcher = new FileWatcher(this.auth, this.config, this.logger);
-    this.watchCommand = new WatchCommand();
   }
 
   /**
@@ -37,9 +29,6 @@ export class StatusCommand {
       await this.showAuthStatus();
       console.log();
 
-      // Watcher status
-      await this.showWatcherStatus();
-      console.log();
 
       // Upload statistics
       await this.showUploadStats();
@@ -80,38 +69,6 @@ export class StatusCommand {
     });
   }
 
-  /**
-   * Show watcher status
-   */
-  private async showWatcherStatus(): Promise<void> {
-    console.log(chalk.blue('👁️  File Watcher'));
-    
-    try {
-      const daemonStatus = this.watchCommand.getDaemonStatus();
-      const watcherStats = this.fileWatcher.getStatsDisplay();
-      
-      if (daemonStatus.running) {
-        console.log(chalk.green('  ✅ Status       : Running (daemon mode)'));
-        console.log(chalk.gray(`  📋 PID          : ${daemonStatus.pid}`));
-        if (daemonStatus.uptime) {
-          console.log(chalk.gray(`  ⏱️  Uptime       : ${daemonStatus.uptime}`));
-        }
-      } else {
-        console.log(chalk.red('  ❌ Status       : Stopped'));
-      }
-      
-      // Show watcher statistics if available
-      Object.entries(watcherStats).forEach(([key, value]) => {
-        if (key !== 'Status') {
-          const icon = key === 'Queue Size' && value > 0 ? '🔄' : '  ';
-          console.log(`  ${icon} ${key.padEnd(12)}: ${chalk.gray(value)}`);
-        }
-      });
-
-    } catch (error) {
-      console.log(chalk.red('  ❌ Unable to get watcher status'));
-    }
-  }
 
   /**
    * Show upload statistics

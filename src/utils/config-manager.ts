@@ -118,6 +118,8 @@ export class ConfigManager {
     this.delete('auth.refresh_token');
     this.delete('auth.expires_in');
     this.delete('auth.authenticated_at');
+    this.delete('auth.apiKey');
+    this.delete('auth.method');
   }
 
   /**

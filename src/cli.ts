@@ -3,7 +3,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { AuthCommand } from './commands/auth.js';
-import { WatchCommand } from './commands/watch.js';
 import { UploadCommand } from './commands/upload.js';
 import { ConfigCommand } from './commands/config.js';
 import { StatusCommand } from './commands/status.js';
@@ -51,23 +50,17 @@ program
     await authCommand.logout();
   });
 
-// Watch command
+// Bulk upload command
 program
-  .command('watch')
-  .description('Watch Claude Code sessions for automatic upload')
-  .option('-d, --daemon', 'Run in background daemon mode')
+  .command('upload-all')
+  .description('Upload all Claude Code session files')
+  .option('-d, --directory <path>', 'Claude projects directory (default: ~/.claude/projects)')
+  .option('-r, --recent <duration>', 'Upload only recent files (e.g., 24h, 7d)')
+  .option('-f, --force', 'Force upload even if files appear corrupted')
+  .option('--dry-run', 'Show what files would be uploaded without actually uploading')
   .action(async (options) => {
-    const watchCommand = new WatchCommand();
-    await watchCommand.watch(options);
-  });
-
-// Stop command
-program
-  .command('stop')
-  .description('Stop background watcher')
-  .action(async () => {
-    const watchCommand = new WatchCommand();
-    await watchCommand.stop();
+    const uploadCommand = new UploadCommand();
+    await uploadCommand.uploadAll(options);
   });
 
 // Upload command

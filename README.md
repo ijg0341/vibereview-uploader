@@ -22,22 +22,21 @@ npm install -g vibereview-uploader
    vibe-uploader login
    ```
 
-3. **Claude Code 세션 감시 시작**:
+3. **Claude Code 세션 업로드**:
    ```bash
-   vibe-uploader watch
+   vibe-uploader upload-all
    ```
 
-끝! Claude Code 세션이 자동으로 VibeReview에 업로드됩니다.
+끝! 모든 Claude Code 세션이 VibeReview에 업로드됩니다.
 
 ## 📋 Features
 
-- **🔐 유연한 인증**: OAuth (Google/GitHub) 또는 API Key 인증 지원
-- **👁️ 자동 감시**: Claude Code 프로젝트 폴더의 새 세션 자동 감지
+- **🔐 간편한 인증**: API Key 기반 인증
 - **📤 스마트 업로드**: 자동 파일 검증 및 메타데이터 추출
-- **🚀 데몬 모드**: 백그라운드 감시 프로세스
-- **⚙️ 설정 관리**: 쉬운 초기 설정 및 커스터마이징
+- **🗂️ 대량 업로드**: 전체 Claude Code 세션 한번에 업로드
+- **⚙️ 설정 관리**: 쉬운 초기 설정 및 서버 연결
 - **📊 업로드 통계**: 업로드 히스토리 및 통계 추적
-- **🛠️ 수동 업로드**: 개별 파일 또는 배치 업로드
+- **🛠️ 유연한 업로드**: 개별 파일, 전체, 최근 파일 등 다양한 방식
 
 ## 🎯 Commands
 
@@ -64,34 +63,27 @@ vibe-uploader auth
 vibe-uploader logout
 ```
 
-### File Monitoring
+### 파일 업로드
 
 ```bash
-# Start watching for new Claude Code sessions (foreground)
-vibe-uploader watch
-
-# Start in daemon mode (background)
-vibe-uploader watch --daemon
-
-# Stop daemon
-vibe-uploader stop
-```
-
-### Manual Upload
-
-```bash
-# Upload a single session file
+# 단일 파일 업로드
 vibe-uploader upload path/to/session.jsonl
 
-# Upload all sessions in Claude projects folder
-vibe-uploader upload --all
+# 전체 Claude 세션 업로드 (추천!)
+vibe-uploader upload-all
 
-# Upload recent sessions (last 24 hours, 7 days, etc.)
-vibe-uploader upload --recent 24h
-vibe-uploader upload --recent 7d
+# 최근 파일만 업로드
+vibe-uploader upload-all --recent 24h
+vibe-uploader upload-all --recent 7d
 
-# Force upload even if file validation fails
-vibe-uploader upload session.jsonl --force
+# 다른 디렉토리 지정
+vibe-uploader upload-all --directory ~/my-claude-sessions
+
+# 업로드할 파일 미리보기 (실제 업로드 안함)
+vibe-uploader upload-all --dry-run
+
+# 검증 실패 파일도 강제 업로드
+vibe-uploader upload-all --force
 ```
 
 ### Configuration

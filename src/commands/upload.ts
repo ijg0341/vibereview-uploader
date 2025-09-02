@@ -1,6 +1,7 @@
 import chalk from 'chalk';
 import path from 'path';
 import fs from 'fs';
+import inquirer from 'inquirer';
 import { Uploader } from '../utils/uploader.js';
 import { AuthManager } from '../utils/auth-manager.js';
 import { ConfigManager } from '../utils/config-manager.js';
@@ -11,6 +12,13 @@ export interface UploadOptions {
   all?: boolean;
   recent?: string;
   force?: boolean;
+}
+
+export interface UploadAllOptions {
+  directory?: string;
+  recent?: string;
+  force?: boolean;
+  dryRun?: boolean;
 }
 
 export class UploadCommand {
@@ -25,9 +33,113 @@ export class UploadCommand {
     this.logger = new Logger();
     
     this.auth = new AuthManager(this.config, this.logger);
-    
     this.uploader = new Uploader(this.auth, this.config, this.logger);
     this.claudeDetector = new ClaudeDetector();
+  }
+
+  /**
+   * Upload all Claude session files
+   */
+  async uploadAll(options: UploadAllOptions = {}): Promise<void> {
+    try {
+      // Check authentication
+      if (!this.auth.isAuthenticated()) {
+        console.error(chalk.red('❌ 인증되지 않았습니다. 먼저 로그인하세요.'));
+        console.log(chalk.gray('💡 vibe-uploader login 명령어를 실행하세요'));
+        process.exit(1);
+      }
+
+      const directory = options.directory || this.config.getClaudePath();
+      console.log(chalk.blue(`📁 Claude 세션 파일 검색 중: ${directory}`));
+
+      let sessionFiles: string[] = [];
+
+      if (options.recent) {
+        sessionFiles = this.claudeDetector.findRecentSessionFiles(options.recent, directory);
+        console.log(chalk.gray(`📅 최근 ${options.recent} 파일: ${sessionFiles.length}개`));
+      } else {
+        sessionFiles = this.claudeDetector.findSessionFiles(directory);
+        console.log(chalk.gray(`📄 전체 세션 파일: ${sessionFiles.length}개`));
+      }
+
+      if (sessionFiles.length === 0) {
+        console.log(chalk.yellow('⚠️  업로드할 파일을 찾을 수 없습니다'));
+        console.log(chalk.gray(`📁 검색 경로: ${directory}`));
+        console.log(chalk.gray('💡 Claude Code를 사용해서 세션 파일을 생성하거나 경로를 확인하세요'));
+        return;
+      }
+
+      // Show files to be uploaded
+      console.log(chalk.blue('\n📋 업로드 대상 파일들:'));
+      sessionFiles.forEach((file, index) => {
+        const fileName = path.basename(file);
+        const stats = fs.statSync(file);
+        const size = this.formatFileSize(stats.size);
+        const date = stats.mtime.toLocaleDateString();
+        
+        console.log(chalk.gray(`  ${(index + 1).toString().padStart(2)}. ${fileName} (${size}, ${date})`));
+      });
+
+      // Dry run mode
+      if (options.dryRun) {
+        console.log(chalk.yellow('\n🔍 Dry run 모드: 실제 업로드는 하지 않습니다'));
+        console.log(chalk.blue(`📊 총 ${sessionFiles.length}개 파일이 업로드될 예정입니다`));
+        return;
+      }
+
+      // Confirm upload
+      const shouldUpload = await inquirer.prompt([{
+        type: 'confirm',
+        name: 'upload',
+        message: `${sessionFiles.length}개 파일을 모두 업로드하시겠습니까?`,
+        default: true
+      }]);
+
+      if (!shouldUpload.upload) {
+        console.log(chalk.yellow('업로드가 취소되었습니다'));
+        return;
+      }
+
+      // Start upload
+      console.log(chalk.blue('\n🚀 대량 업로드 시작...'));
+      
+      const results = await this.uploader.uploadFiles(sessionFiles, {
+        force: options.force,
+        concurrent: 2 // Reduce concurrent uploads to be nice to the server
+      });
+
+      // Show detailed results
+      const successful = results.filter(r => r.success);
+      const failed = results.filter(r => !r.success);
+
+      console.log(chalk.green(`\n✅ 완료: ${successful.length}/${sessionFiles.length} 파일 업로드 성공`));
+
+      if (failed.length > 0) {
+        console.log(chalk.red(`\n❌ 실패한 파일들 (${failed.length}개):`));
+        failed.forEach((result, index) => {
+          const fileName = path.basename(sessionFiles[results.indexOf(result)]);
+          console.log(chalk.gray(`  • ${fileName}: ${result.message}`));
+        });
+      }
+
+      // Show simple upload statistics
+      console.log(chalk.blue('\n📊 업로드 완료:'));
+      console.log(chalk.gray(`  • 성공: ${successful.length}개`));
+      console.log(chalk.gray(`  • 실패: ${failed.length}개`));
+      console.log(chalk.gray(`  • 전체: ${sessionFiles.length}개`));
+
+      console.log(chalk.blue('\n🎯 VibeReview 대시보드에서 결과를 확인하세요!'));
+      const serverUrl = this.config.getServerUrl();
+      if (serverUrl) {
+        const dashboardUrl = serverUrl.replace('/api', '').replace('api.', '');
+        console.log(chalk.gray(`🔗 ${dashboardUrl}`));
+      }
+
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error(chalk.red(`❌ 대량 업로드 실패: ${errorMessage}`));
+      process.exit(1);
+    }
   }
 
   /**
@@ -236,5 +348,18 @@ export class UploadCommand {
     }
 
     return [resolvedPath];
+  }
+
+  /**
+   * Format file size in human readable format
+   */
+  private formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 B';
+    
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
   }
 }

@@ -8,6 +8,7 @@ export class ClaudeDetector {
   
   // Claude Code session file patterns
   private sessionPatterns: RegExp[] = [
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/,  // UUID.jsonl (Claude Code format)
     /session-\d{4}-\d{2}-\d{2}.*\.jsonl$/,     // session-2025-01-15-14-30.jsonl
     /.*\.claude-session\.jsonl$/,               // project.claude-session.jsonl
     /claude-session-.*\.jsonl$/,                // claude-session-abc123.jsonl
@@ -41,7 +42,7 @@ export class ClaudeDetector {
   }
 
   /**
-   * Find all Claude Code session files in directory
+   * Find all Claude Code session files in directory (recursive)
    */
   findSessionFiles(directory?: string): string[] {
     const searchDir = directory || this.claudeProjectsPath;
@@ -51,16 +52,40 @@ export class ClaudeDetector {
     }
 
     try {
-      const files = fs.readdirSync(searchDir);
-      return files
-        .filter(filename => this.isClaudeSessionFile(filename))
-        .map(filename => path.join(searchDir, filename))
+      return this.findSessionFilesRecursive(searchDir)
         .sort((a, b) => {
           // Sort by modification time (newest first)
           const statsA = fs.statSync(a);
           const statsB = fs.statSync(b);
           return statsB.mtime.getTime() - statsA.mtime.getTime();
         });
+    } catch (error) {
+      return [];
+    }
+  }
+
+  /**
+   * Recursively find session files
+   */
+  private findSessionFilesRecursive(directory: string): string[] {
+    const results: string[] = [];
+    
+    try {
+      const items = fs.readdirSync(directory);
+      
+      for (const item of items) {
+        const fullPath = path.join(directory, item);
+        const stats = fs.statSync(fullPath);
+        
+        if (stats.isDirectory()) {
+          // Recursively search subdirectories
+          results.push(...this.findSessionFilesRecursive(fullPath));
+        } else if (stats.isFile() && this.isClaudeSessionFile(item)) {
+          results.push(fullPath);
+        }
+      }
+      
+      return results;
     } catch (error) {
       return [];
     }

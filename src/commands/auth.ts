@@ -36,7 +36,7 @@ export class AuthCommand {
    */
   async login(): Promise<void> {
     try {
-      console.log(chalk.blue('🔐 로그인 방법을 선택하세요'));
+      console.log(chalk.blue('🔐 API Key로 로그인'));
       
       const auth = this.getAuthManager();
       
@@ -48,55 +48,29 @@ export class AuthCommand {
         return;
       }
 
-      // Choose authentication method
-      const authChoice = await inquirer.prompt([
-        {
-          type: 'list',
-          name: 'method',
-          message: '인증 방법을 선택하세요:',
-          choices: [
-            { name: '🌐 OAuth (Google/GitHub 브라우저 로그인)', value: 'oauth' },
-            { name: '🔑 API Key (서버에서 발급받은 키)', value: 'apikey' }
-          ]
-        }
-      ]);
-
-      let user: any;
-
-      if (authChoice.method === 'oauth') {
-        // OAuth flow
-        const providerChoice = await inquirer.prompt([{
-          type: 'list',
-          name: 'provider',
-          message: 'OAuth 제공자를 선택하세요:',
-          choices: [
-            { name: 'Google', value: 'google' },
-            { name: 'GitHub', value: 'github' }
-          ]
-        }]);
-
-        user = await auth.loginWithOAuth(providerChoice.provider);
-
-      } else {
-        // API key flow
-        const apiKeyInput = await inquirer.prompt([{
-          type: 'password',
-          name: 'apiKey',
-          message: 'API Key를 입력하세요:',
-          mask: '*',
-          validate: (input: string) => {
-            if (!input.trim()) {
-              return 'API Key를 입력해주세요';
-            }
-            return true;
+      // API key input
+      const apiKeyInput = await inquirer.prompt([{
+        type: 'password',
+        name: 'apiKey',
+        message: 'VibeReview API Key를 입력하세요:',
+        mask: '*',
+        validate: (input: string) => {
+          if (!input.trim()) {
+            return 'API Key를 입력해주세요';
           }
-        }]);
+          if (input.length < 10) {
+            return 'API Key가 너무 짧습니다';
+          }
+          return true;
+        }
+      }]);
 
-        user = await auth.loginWithApiKey(apiKeyInput.apiKey);
-      }
+      console.log(chalk.blue('🔍 API Key 확인 중...'));
+      
+      const user = await auth.loginWithApiKey(apiKeyInput.apiKey);
       
       // Success message
-      const successMessage = `✅ 로그인 성공!\n\n👤 사용자: ${user.email}\n🎯 Claude Code 세션 업로드 준비 완료`;
+      const successMessage = `✅ 로그인 성공!\n\n👤 사용자: ${user.email}\n🔑 API Key 인증 완료\n🎯 Claude Code 세션 업로드 준비 완료`;
       
       console.log(boxen(successMessage, {
         padding: 1,
@@ -106,20 +80,20 @@ export class AuthCommand {
       }));
 
       console.log(chalk.blue('💡 다음 단계:'));
-      console.log(chalk.gray('  • vibe-uploader watch          # 자동 감시 시작'));
-      console.log(chalk.gray('  • vibe-uploader upload <file>  # 수동 업로드'));
+      console.log(chalk.gray('  • vibe-uploader upload <file>  # 단일 파일 업로드'));
+      console.log(chalk.gray('  • vibe-uploader upload-all     # 전체 파일 업로드'));
       console.log(chalk.gray('  • vibe-uploader status         # 상태 확인'));
 
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error(chalk.red(`❌ 로그인 실패: ${errorMessage}`));
       
-      if (errorMessage.includes('Server URL not configured')) {
+      if (errorMessage.includes('서버 URL이 설정되지 않았습니다')) {
         console.log(chalk.yellow('💡 먼저 초기 설정을 실행하세요: vibe-uploader init'));
-      } else if (errorMessage.includes('API key')) {
-        console.log(chalk.yellow('💡 API Key가 올바른지 확인해주세요'));
-      } else if (errorMessage.includes('callback')) {
-        console.log(chalk.yellow('💡 다시 시도하거나 인터넷 연결을 확인해주세요'));
+      } else if (errorMessage.includes('잘못된 API 키')) {
+        console.log(chalk.yellow('💡 VibeReview 웹사이트에서 API Key를 확인하거나 새로 생성하세요'));
+      } else if (errorMessage.includes('연결할 수 없습니다')) {
+        console.log(chalk.yellow('💡 서버 URL이 올바른지 확인하고 서버가 실행 중인지 확인하세요'));
       }
       
       process.exit(1);

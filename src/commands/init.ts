@@ -2,6 +2,7 @@ import chalk from 'chalk';
 import boxen from 'boxen';
 import inquirer from 'inquirer';
 import axios from 'axios';
+import os from 'os';
 import { ConfigManager } from '../utils/config-manager.js';
 import { Logger } from '../utils/logger.js';
 
@@ -103,7 +104,7 @@ export class InitCommand {
             return true;
           },
           filter: (input: string) => {
-            return input.trim().replace('~', require('os').homedir());
+            return input.trim().replace('~', os.homedir());
           }
         }
       ]);
