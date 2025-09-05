@@ -7,6 +7,7 @@ import { UploadCommand } from './commands/upload.js';
 import { ConfigCommand } from './commands/config.js';
 import { StatusCommand } from './commands/status.js';
 import { InitCommand } from './commands/init.js';
+import { AutoSetupCommand } from './commands/auto-setup.js';
 
 const program = new Command();
 
@@ -22,6 +23,17 @@ program
   .version(packageInfo.version);
 
 // Command handlers will be initialized when needed
+
+// Auto setup command (all-in-one setup)
+program
+  .command('auto-setup')
+  .description('Complete setup: signup, API setup, login, and 24h upload')
+  .requiredOption('-n, --name <name>', '사용자 이름')
+  .option('-s, --server-url <url>', 'API 서버 URL (기본값: https://api.vibereview.com)')
+  .action(async (options) => {
+    const autoSetupCommand = new AutoSetupCommand();
+    await autoSetupCommand.run(options);
+  });
 
 // Init command (first time setup)
 program
