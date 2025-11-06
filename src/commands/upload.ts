@@ -7,6 +7,7 @@ import { AuthManager } from '../utils/auth-manager.js';
 import { ConfigManager } from '../utils/config-manager.js';
 import { Logger } from '../utils/logger.js';
 import { ClaudeDetector } from '../utils/claude-detector.js';
+import { registerOrGetGuest } from '../utils/guest.js';
 
 export interface UploadOptions {
   all?: boolean;
@@ -42,12 +43,8 @@ export class UploadCommand {
    */
   async uploadAll(options: UploadAllOptions = {}): Promise<void> {
     try {
-      // Check authentication
-      if (!this.auth.isAuthenticated()) {
-        console.error(chalk.red('❌ 인증되지 않았습니다. 먼저 로그인하세요.'));
-        console.log(chalk.gray('💡 vibe-uploader login 명령어를 실행하세요'));
-        process.exit(1);
-      }
+      // Check authentication or guest mode
+      await this.ensureAuthOrGuest();
 
       const directory = options.directory || this.config.getClaudePath();
       console.log(chalk.blue(`📁 Claude 세션 파일 검색 중: ${directory}`));
@@ -147,8 +144,33 @@ export class UploadCommand {
       console.log(chalk.blue('\n🎯 VibeReview 대시보드에서 결과를 확인하세요!'));
       const serverUrl = this.config.getServerUrl();
       if (serverUrl) {
-        const dashboardUrl = serverUrl.replace('/api', '').replace('api.', '');
+        let dashboardUrl: string;
+        if (serverUrl.includes('railway.app')) {
+          // Railway: replace -api- with -web-
+          dashboardUrl = serverUrl.replace('-api-', '-web-');
+        } else {
+          // Other platforms: remove 'api.' prefix or '/api' path
+          dashboardUrl = serverUrl.replace('/api', '').replace('api.', '');
+        }
         console.log(chalk.gray(`🔗 ${dashboardUrl}`));
+      }
+
+      // Show guest view link if in guest mode
+      if (this.config.isGuestMode()) {
+        const guestUserId = this.config.getGuestUserId();
+        let webUrl: string;
+        if (serverUrl.includes('railway.app')) {
+          webUrl = serverUrl.replace('-api-', '-web-');
+        } else if (serverUrl.includes('localhost')) {
+          webUrl = 'http://localhost:3000';
+        } else {
+          webUrl = serverUrl.replace('/api', '').replace('api.', '');
+        }
+
+        console.log();
+        console.log(chalk.green('🎉 업로드 완료! 아래 링크에서 확인하세요:'));
+        console.log(chalk.cyan(`🔗 ${webUrl}/guest/${guestUserId}`));
+        console.log();
       }
 
     } catch (error) {
@@ -163,12 +185,8 @@ export class UploadCommand {
    */
   async upload(file?: string, options: UploadOptions = {}): Promise<void> {
     try {
-      // Check authentication
-      if (!this.auth.isAuthenticated()) {
-        console.error(chalk.red('❌ Not authenticated. Please login first.'));
-        console.log(chalk.gray('💡 Run "vibe-uploader login" to authenticate'));
-        process.exit(1);
-      }
+      // Check authentication or guest mode
+      await this.ensureAuthOrGuest();
 
       let filesToUpload: string[] = [];
 
@@ -240,7 +258,31 @@ export class UploadCommand {
 
       if (result.fileId) {
         console.log(chalk.gray(`  • File ID: ${result.fileId}`));
-        console.log(chalk.blue(`  • View at: ${this.config.getServerUrl().replace('/api', '')}`));
+
+        // Show guest view link if in guest mode
+        if (this.config.isGuestMode()) {
+          const guestUserId = this.config.getGuestUserId();
+          const serverUrl = this.config.getServerUrl();
+
+          // Derive web URL from API URL
+          let webUrl: string;
+          if (serverUrl.includes('localhost')) {
+            webUrl = 'http://localhost:3000';
+          } else if (serverUrl.includes('railway.app')) {
+            // Railway: replace -api- with -web-
+            webUrl = serverUrl.replace('-api-', '-web-');
+          } else {
+            // Other platforms: remove 'api.' prefix or '/api' path
+            webUrl = serverUrl.replace('api.', '').replace('/api', '');
+          }
+
+          console.log();
+          console.log(chalk.green('🎉 업로드 완료! 아래 링크에서 확인하세요:'));
+          console.log(chalk.cyan(`🔗 ${webUrl}/guest/${guestUserId}`));
+          console.log();
+        } else {
+          console.log(chalk.blue(`  • View at: ${this.config.getServerUrl().replace('/api', '')}`));
+        }
       }
     } else {
       throw new Error(result.message);
@@ -381,15 +423,101 @@ export class UploadCommand {
   }
 
   /**
+   * Ensure user is authenticated or in guest mode
+   */
+  private async ensureAuthOrGuest(): Promise<void> {
+    // Check if already authenticated
+    if (this.auth.isAuthenticated()) {
+      return;
+    }
+
+    // Check if guest mode is active
+    if (this.config.isGuestMode()) {
+      const guestUserId = this.config.getGuestUserId();
+      const guestEmail = this.config.getGuestEmail();
+
+      console.log(chalk.blue(`🎯 게스트 모드: ${guestEmail}`));
+
+      this.uploader.setGuestMode(guestUserId!);
+      return;
+    }
+
+    // Not authenticated and not in guest mode - start guest mode
+    console.log(chalk.yellow('⚠️  로그인되지 않았습니다'));
+    console.log(chalk.blue('🎯 빠른 시작 모드: 이메일과 이름만으로 업로드 가능합니다'));
+    console.log();
+
+    const answers = await inquirer.prompt([
+      {
+        type: 'input',
+        name: 'email',
+        message: '📧 이메일:',
+        validate: (input) => {
+          if (!input || !input.includes('@')) {
+            return '올바른 이메일 주소를 입력하세요';
+          }
+          return true;
+        }
+      },
+      {
+        type: 'input',
+        name: 'fullName',
+        message: '👤 이름:',
+        validate: (input) => {
+          if (!input || input.trim().length === 0) {
+            return '이름을 입력하세요';
+          }
+          return true;
+        }
+      }
+    ]);
+
+    try {
+      console.log(chalk.gray('⏳ 게스트 사용자 등록 중...'));
+
+      const serverUrl = this.config.getServerUrl();
+      if (!serverUrl) {
+        throw new Error('서버 URL이 설정되지 않았습니다. vibe-uploader init을 먼저 실행하세요');
+      }
+
+      const guestUser = await registerOrGetGuest(
+        serverUrl,
+        answers.email,
+        answers.fullName
+      );
+
+      // Save guest info to config
+      this.config.setGuestEmail(guestUser.email);
+      this.config.setGuestUserId(guestUser.guest_user_id);
+      this.config.setGuestFullName(guestUser.full_name);
+
+      // Set guest mode on uploader
+      this.uploader.setGuestMode(guestUser.guest_user_id);
+
+      if (guestUser.is_new) {
+        console.log(chalk.green(`✅ 게스트로 등록되었습니다: ${guestUser.email}`));
+      } else {
+        console.log(chalk.green(`✅ 게스트 모드로 시작: ${guestUser.email}`));
+      }
+      console.log();
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : '게스트 등록 실패';
+      console.error(chalk.red(`❌ ${errorMessage}`));
+      console.log(chalk.gray('💡 정회원으로 로그인하려면: vibe-uploader login'));
+      process.exit(1);
+    }
+  }
+
+  /**
    * Format file size in human readable format
    */
   private formatFileSize(bytes: number): string {
     if (bytes === 0) return '0 B';
-    
+
     const k = 1024;
     const sizes = ['B', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    
+
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
   }
 }

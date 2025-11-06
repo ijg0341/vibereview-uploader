@@ -16,6 +16,7 @@ export class Uploader {
   private config: ConfigManager;
   private logger: Logger;
   private claudeDetector: ClaudeDetector;
+  private guestUserId?: string;
 
   constructor(
     auth?: AuthManager,
@@ -29,6 +30,27 @@ export class Uploader {
   }
 
   /**
+   * Set guest mode with guest user ID
+   */
+  setGuestMode(guestUserId: string): void {
+    this.guestUserId = guestUserId;
+  }
+
+  /**
+   * Clear guest mode
+   */
+  clearGuestMode(): void {
+    this.guestUserId = undefined;
+  }
+
+  /**
+   * Check if guest mode is active
+   */
+  isGuestMode(): boolean {
+    return !!this.guestUserId;
+  }
+
+  /**
    * Upload a single file
    */
   async uploadFile(filePath: string, options: {
@@ -38,8 +60,8 @@ export class Uploader {
     const spinner = options.silent ? null : ora('Preparing upload...').start();
     
     try {
-      // Validate authentication
-      if (!this.auth.isAuthenticated()) {
+      // Validate authentication (skip for guest mode)
+      if (!this.isGuestMode() && !this.auth.isAuthenticated()) {
         throw new Error('Not authenticated. Please run: vibe-uploader login');
       }
 
@@ -82,7 +104,7 @@ export class Uploader {
 
       const result: UploadResponse = {
         success: true,
-        fileId: response.data.fileId || response.data.id,
+        fileId: response.data.data?.file_id || response.data.fileId || response.data.id,
         message: '파일 업로드 성공'
       };
 
@@ -199,7 +221,16 @@ export class Uploader {
    * Make HTTP upload request with retry logic
    */
   private async makeUploadRequest(serverUrl: string, formData: FormData, retries = 1): Promise<AxiosResponse> {
-    const headers = this.auth.getAuthHeaders();
+    let headers: Record<string, string> = {};
+
+    if (this.isGuestMode()) {
+      // Guest mode: use X-Guest-User-Id header
+      headers['X-Guest-User-Id'] = this.guestUserId!;
+    } else {
+      // Regular mode: use auth headers
+      headers = this.auth.getAuthHeaders();
+    }
+
     delete headers['Content-Type']; // Let axios set it for multipart
 
     for (let attempt = 1; attempt <= retries; attempt++) {
@@ -346,12 +377,18 @@ export class Uploader {
    */
   async getUploadStatus(fileId: string): Promise<UploadStatus | null> {
     try {
-      if (!this.auth.isAuthenticated()) {
+      if (!this.isGuestMode() && !this.auth.isAuthenticated()) {
         throw new Error('Not authenticated');
       }
 
       const serverUrl = this.config.getServerUrl();
-      const headers = this.auth.getAuthHeaders();
+      let headers: Record<string, string> = {};
+
+      if (this.isGuestMode()) {
+        headers['X-Guest-User-Id'] = this.guestUserId!;
+      } else {
+        headers = this.auth.getAuthHeaders();
+      }
 
       const response = await axios.get(
         `${serverUrl}/api/upload/status/${fileId}`,
@@ -361,9 +398,9 @@ export class Uploader {
       return response.data as UploadStatus;
 
     } catch (error) {
-      this.logger.error('Failed to get upload status', { 
-        fileId, 
-        error: error instanceof Error ? error.message : error 
+      this.logger.error('Failed to get upload status', {
+        fileId,
+        error: error instanceof Error ? error.message : error
       });
       return null;
     }

@@ -156,7 +156,8 @@ export class ConfigManager {
   getServerUrl(): string {
     const url = this.get<string>('server.url');
     if (!url || url === '') {
-      return '';
+      // Default to production server
+      return 'https://vibereview-api-production.up.railway.app';
     }
     return url;
   }
@@ -209,11 +210,11 @@ export class ConfigManager {
   }
 
   /**
-   * Check if server is configured
+   * Check if server is configured (explicitly set by user)
    */
   isServerConfigured(): boolean {
-    const url = this.getServerUrl();
-    return url !== '' && url.startsWith('http');
+    const url = this.get<string>('server.url');
+    return !!url && url !== '' && url.startsWith('http');
   }
 
   /**
@@ -223,7 +224,7 @@ export class ConfigManager {
     const config = this.getConfig();
     const user = this.getUser();
     const authMethod = this.get<string>('auth.method');
-    
+
     return {
       'Server URL': config.server.url || 'Not configured',
       'Claude Path': config.claude.path,
@@ -232,5 +233,65 @@ export class ConfigManager {
       'User': user?.email || 'not logged in',
       'Authenticated': this.isAuthenticated() ? 'yes' : 'no'
     };
+  }
+
+  // Guest user methods
+
+  /**
+   * Set guest user email
+   */
+  setGuestEmail(email: string): void {
+    this.set('guest.email', email);
+  }
+
+  /**
+   * Get guest user email
+   */
+  getGuestEmail(): string | undefined {
+    return this.get<string>('guest.email');
+  }
+
+  /**
+   * Set guest user ID
+   */
+  setGuestUserId(id: string): void {
+    this.set('guest.user_id', id);
+  }
+
+  /**
+   * Get guest user ID
+   */
+  getGuestUserId(): string | undefined {
+    return this.get<string>('guest.user_id');
+  }
+
+  /**
+   * Set guest user full name
+   */
+  setGuestFullName(fullName: string): void {
+    this.set('guest.full_name', fullName);
+  }
+
+  /**
+   * Get guest user full name
+   */
+  getGuestFullName(): string | undefined {
+    return this.get<string>('guest.full_name');
+  }
+
+  /**
+   * Clear guest user data
+   */
+  clearGuest(): void {
+    this.delete('guest.email');
+    this.delete('guest.user_id');
+    this.delete('guest.full_name');
+  }
+
+  /**
+   * Check if guest mode is active
+   */
+  isGuestMode(): boolean {
+    return !!this.getGuestEmail() && !!this.getGuestUserId();
   }
 }
