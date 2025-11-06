@@ -142,30 +142,13 @@ export class UploadCommand {
       console.log(chalk.gray(`  • 전체: ${sessionFiles.length}개`));
 
       console.log(chalk.blue('\n🎯 VibeReview 대시보드에서 결과를 확인하세요!'));
-      const serverUrl = this.config.getServerUrl();
-      if (serverUrl) {
-        let dashboardUrl: string;
-        if (serverUrl.includes('railway.app')) {
-          // Railway: replace -api- with -web-
-          dashboardUrl = serverUrl.replace('-api-', '-web-');
-        } else {
-          // Other platforms: remove 'api.' prefix or '/api' path
-          dashboardUrl = serverUrl.replace('/api', '').replace('api.', '');
-        }
-        console.log(chalk.gray(`🔗 ${dashboardUrl}`));
-      }
+      const dashboardUrl = 'https://review.second-team.com';
+      console.log(chalk.gray(`🔗 ${dashboardUrl}`));
 
       // Show guest view link if in guest mode
       if (this.config.isGuestMode()) {
         const guestUserId = this.config.getGuestUserId();
-        let webUrl: string;
-        if (serverUrl.includes('railway.app')) {
-          webUrl = serverUrl.replace('-api-', '-web-');
-        } else if (serverUrl.includes('localhost')) {
-          webUrl = 'http://localhost:3000';
-        } else {
-          webUrl = serverUrl.replace('/api', '').replace('api.', '');
-        }
+        const webUrl = 'https://review.second-team.com';
 
         console.log();
         console.log(chalk.green('🎉 업로드 완료! 아래 링크에서 확인하세요:'));
@@ -262,26 +245,14 @@ export class UploadCommand {
         // Show guest view link if in guest mode
         if (this.config.isGuestMode()) {
           const guestUserId = this.config.getGuestUserId();
-          const serverUrl = this.config.getServerUrl();
-
-          // Derive web URL from API URL
-          let webUrl: string;
-          if (serverUrl.includes('localhost')) {
-            webUrl = 'http://localhost:3000';
-          } else if (serverUrl.includes('railway.app')) {
-            // Railway: replace -api- with -web-
-            webUrl = serverUrl.replace('-api-', '-web-');
-          } else {
-            // Other platforms: remove 'api.' prefix or '/api' path
-            webUrl = serverUrl.replace('api.', '').replace('/api', '');
-          }
+          const webUrl = 'https://review.second-team.com';
 
           console.log();
           console.log(chalk.green('🎉 업로드 완료! 아래 링크에서 확인하세요:'));
           console.log(chalk.cyan(`🔗 ${webUrl}/guest/${guestUserId}`));
           console.log();
         } else {
-          console.log(chalk.blue(`  • View at: ${this.config.getServerUrl().replace('/api', '')}`));
+          console.log(chalk.blue(`  • View at: https://review.second-team.com`));
         }
       }
     } else {
